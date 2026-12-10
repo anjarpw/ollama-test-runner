@@ -22,6 +22,8 @@ class ChatRequest(BaseModel):
     prompt: str = Field(..., min_length=1, description="User prompt for AI model")
     model: str = Field(OLLAMA_MODEL, min_length=1, description="Installed Ollama model")
     content_type: Literal["text", "json"] = Field("text", description="What the prompt contains")
+    think: bool | str = Field(False, description="Whether, or how hard, the model thinks")
+    options: dict | None = Field(None, description="Model options such as temperature")
 
     @model_validator(mode="after")
     def check_json(self):
@@ -84,7 +86,7 @@ def generate(request: ChatRequest):
     if request.content_type == "json":
         # Tell the model what kind of content it is getting
         prompt = f"The input below is JSON (content type: application/json).\n\n```json\n{prompt}\n```"
-    events = handle_chat(prompt, request.model)
+    events = handle_chat(prompt, request.model, request.think, request.options)
     return StreamingResponse(
         (json.dumps(event) + "\n" for event in events),
         media_type="application/x-ndjson",
@@ -94,7 +96,12 @@ def generate(request: ChatRequest):
     )
 
 
-def handle_chat(prompt: str, model: str = OLLAMA_MODEL):
+def handle_chat(
+    prompt: str,
+    model: str = OLLAMA_MODEL,
+    think: bool | str = False,  # off by default: thinking models can reason for minutes before answering
+    options: dict | None = None,
+):
     # Connect before streaming starts, so failures can still set an HTTP status
     start = time.perf_counter()
     try:
@@ -104,8 +111,8 @@ def handle_chat(prompt: str, model: str = OLLAMA_MODEL):
                 "model": model,
                 "prompt": prompt,
                 "stream": True,
-                "think": False,  # thinking models can reason for minutes before answering
-                "options": {"temperature": 0},
+                "think": think,
+                "options": {"temperature": 0, **(options or {})},  # the caller's values win
             },
             stream=True,
             timeout=(5, 120),  # (connect, read between chunks) in seconds

@@ -1,55 +1,141 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { applyMessage, applyMessageJson, listTools, toMessageJson, type Item } from "../lib/items";
+import { parseJson } from "../lib/json";
+import { fromFields, toFields, type MessageFields } from "../lib/toolCalls";
+import JsonCheck from "./JsonCheck";
+import Popup from "./Popup";
+import ToolCallFields from "./ToolCallFields";
+
+const ROLES = ["system", "user", "assistant", "tool"];
 
 interface Props {
   title: string;
-  initial: string;
-  /** Throws if the text can't be used; the message is shown in the dialog. */
-  onSave: (text: string) => void;
+  item: Item;
+  /** The tool rows, for the methods and arguments of tool calls. */
+  tools: Item[];
+  startAsJson: boolean;
+  onSave: (item: Item) => void;
   onClose: () => void;
 }
 
-/** A popup for editing one message as JSON. It is open for as long as it is rendered. */
-export default function MessageDialog({ title, initial, onSave, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [text, setText] = useState(initial);
+/** A popup for editing one message, as fields (text, tool calls) or as JSON. */
+export default function MessageDialog({ title, item, tools, startAsJson, onSave, onClose }: Props) {
+  const toolDefs = useMemo(() => listTools(tools), [tools]);
+  const read = (json: string): MessageFields | null => {
+    const result = parseJson(json);
+    return result.ok ? toFields(result.value, toolDefs) : null;
+  };
+
+  const [json, setJson] = useState(() => toMessageJson(item));
+  // null while the JSON is being edited
+  const [fields, setFields] = useState(() => (startAsJson ? null : read(json)));
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!dialog.current!.open) dialog.current!.showModal();
-  }, []);
+  const readable = fields ?? read(json);
+  const fieldsName = readable?.role === "assistant" || readable?.calls.length ? "Tool calls" : "Text";
 
-  function save() {
+  function change(changes: Partial<MessageFields>) {
+    setFields((current) => current && { ...current, ...changes });
+    setError("");
+  }
+
+  /** Runs something that may reject the text, and shows why if it does. */
+  function attempt(action: () => void) {
     try {
-      onSave(text);
-      dialog.current!.close();
+      action();
     } catch (err) {
       setError((err as Error).message);
     }
   }
 
-  // this sits inside the chat form, so every button needs type="button"
+  const canSave = fields ? !!(fields.content.trim() || fields.calls.length) : parseJson(json).ok;
+
   return (
-    <dialog ref={dialog} className="popup" aria-label={title} onClose={onClose}>
-      <h2>{title}</h2>
-      <textarea
-        className="json"
-        rows={16}
-        aria-label="Message JSON"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setError("");
-        }}
-      />
+    <Popup title={title} onClose={onClose}>
+      <div className="views" role="group" aria-label="Edit as">
+        <button
+          type="button"
+          aria-pressed={!!fields}
+          disabled={!readable}
+          onClick={() => {
+            setFields(readable);
+            setError("");
+          }}
+        >
+          {fieldsName}
+        </button>
+        <button
+          type="button"
+          aria-pressed={!fields}
+          onClick={() =>
+            attempt(() => {
+              if (!fields) return;
+              setJson(JSON.stringify(fromFields(fields), null, 2));
+              setFields(null);
+              setError("");
+            })
+          }
+        >
+          JSON
+        </button>
+      </div>
+
+      {fields ? (
+        <>
+          <label className="role">
+            Role
+            <select value={fields.role} onChange={(e) => change({ role: e.target.value })}>
+              {(ROLES.includes(fields.role) ? ROLES : [...ROLES, fields.role]).map((role) => (
+                <option key={role}>{role}</option>
+              ))}
+            </select>
+          </label>
+          <textarea
+            aria-label="Content"
+            placeholder="Content"
+            rows={fields.role === "assistant" ? 5 : 18}
+            value={fields.content}
+            onChange={(e) => change({ content: e.target.value })}
+          />
+          {(fields.role === "assistant" || fields.calls.length > 0) && (
+            <ToolCallFields calls={fields.calls} tools={toolDefs} onChange={(calls) => change({ calls })} />
+          )}
+        </>
+      ) : (
+        <>
+          <textarea
+            className="json"
+            rows={22}
+            aria-label="Message JSON"
+            value={json}
+            onChange={(e) => {
+              setJson(e.target.value);
+              setError("");
+            }}
+          />
+          <JsonCheck text={json} />
+        </>
+      )}
+
       <div className="payload-error" role="alert">
         {error}
       </div>
-      <button type="button" onClick={save}>
+      <button
+        type="button"
+        disabled={!canSave}
+        onClick={(e) => {
+          const dialog = e.currentTarget.closest("dialog")!;
+          attempt(() => {
+            onSave(fields ? applyMessage(item, fromFields(fields)) : applyMessageJson(item, json));
+            dialog.close();
+          });
+        }}
+      >
         Save
       </button>{" "}
-      <button type="button" onClick={() => dialog.current!.close()}>
+      <button type="button" onClick={(e) => e.currentTarget.closest("dialog")!.close()}>
         Cancel
       </button>
-    </dialog>
+    </Popup>
   );
 }

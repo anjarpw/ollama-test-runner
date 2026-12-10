@@ -42,5 +42,5 @@ export interface ChatExtras {
 }
 
 export type ChatRequest =
-  | { mode: "generate"; model: string; prompt: string; isJson: boolean }
+  | { mode: "generate"; model: string; prompt: string }
   | { mode: "chat"; model: string; messages: object[]; tools: object[] | null; extras?: ChatExtras };

@@ -48,14 +48,9 @@ export async function chat(
 export async function* generate(
   model: string,
   prompt: string,
-  isJson: boolean,
   signal: AbortSignal,
 ): AsyncGenerator<GenerateEvent> {
-  const res = await request("/generate", signal, {
-    model,
-    prompt,
-    content_type: isJson ? "json" : "text",
-  });
+  const res = await request("/generate", signal, { model, prompt });
   const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   while (true) {

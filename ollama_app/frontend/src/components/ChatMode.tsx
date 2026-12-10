@@ -18,6 +18,8 @@ export default function ChatMode(props: Props) {
   const [tools, setTools] = useState<Item[]>([]);
   // the text in each of Ollama's model option fields
   const [optionFields, setOptionFields] = useState<Record<string, string>>({});
+  // false or true from the checkbox; a pasted payload can give a level such as "low"
+  const [think, setThink] = useState<boolean | string>(false);
   // other settings from a pasted payload, sent along with the messages
   const [extras, setExtras] = useState<ChatExtras>({});
   const [loadNote, setLoadNote] = useState("");
@@ -27,8 +29,9 @@ export default function ChatMode(props: Props) {
     const { messages, tools, model, ignored } = payload;
     setMessages(messages.map(toMessageItem));
     setTools(tools.map(toToolItem));
-    const { options, ...others } = payload.extras;
+    const { options, think = false, ...others } = payload.extras;
     setOptionFields(toOptionFields(options ?? {}));
+    setThink(think);
     setExtras(others);
 
     let note = `Loaded ${messages.length} message(s) and ${tools.length} tool(s).`;
@@ -52,7 +55,7 @@ export default function ChatMode(props: Props) {
       model: props.model,
       messages: sentMessages,
       tools: sentTools.length ? sentTools : null,
-      extras: options ? { ...extras, options } : extras,
+      extras: { ...extras, think, ...(options && { options }) },
     };
   }
 
@@ -69,11 +72,15 @@ export default function ChatMode(props: Props) {
           items={messages}
           onChange={setMessages}
           createItem={newMessage}
-          jsonPopup
+          messageTools={tools}
         />
         <ItemList title="Tools" noun="tool" items={tools} onChange={setTools} createItem={newTool} />
       </div>
       <OptionFields values={optionFields} onChange={setOptionFields} />
+      <label className="switch think">
+        <input type="checkbox" checked={think !== false} onChange={(e) => setThink(e.target.checked)} />
+        Think{typeof think === "string" && ` (${think})`}
+      </label>
       {Object.keys(extras).length > 0 && (
         <div className="hint">
           Also sending: <code>{JSON.stringify(extras)}</code>{" "}

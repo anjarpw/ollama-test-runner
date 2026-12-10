@@ -97,7 +97,14 @@ export function toOptionFields(options: JsonObject): Record<string, string> {
 export function fromOptionFields(fields: Record<string, string>): JsonObject | undefined {
   const entries = Object.entries(fields).flatMap(([name, text]): [string, unknown][] => {
     if (!text.trim()) return [];
-    if (isNumberOption(name)) return [[name, Number(text)]];
+    const field = OPTION_FIELDS.find((option) => option.name === name);
+    if (field) {
+      // the input's own step check can't be relied on: it counts from the value first loaded
+      if (field.step === "1" && !Number.isInteger(Number(text))) {
+        throw new Error(`Option "${name}" must be a whole number.`);
+      }
+      return [[name, Number(text)]];
+    }
     const result = parseJson(text);
     if (!result.ok) throw new Error(`Option "${name}" is not valid JSON: ${result.message}`);
     return [[name, result.value]];

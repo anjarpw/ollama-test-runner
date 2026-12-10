@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { chat, generate } from "../api/backend";
 import { buildSummary, formatChatReply } from "../lib/format";
-import type { ChatRequest, Summary } from "../types";
+import type { ChatRequest, Summary, ToolCall } from "../types";
 
 export interface Run {
   running: boolean;
   stopped: boolean;
   answer: string;
+  /** What the model wrote, without the tool calls that `answer` adds. */
+  content: string;
+  toolCalls?: ToolCall[];
+  /** Set when the request asked for a JSON reply. */
+  expectsJson: boolean;
   error: string;
   summary: Summary | null;
   start: number;
@@ -39,6 +44,8 @@ export function useOllamaRun() {
       running: true,
       stopped: false,
       answer: "",
+      content: "",
+      expectsJson: request.mode === "chat" && !!request.extras?.format,
       error: "",
       summary: null,
       start,
@@ -52,6 +59,8 @@ export function useOllamaRun() {
         const now = performance.now();
         update({
           answer: formatChatReply(data),
+          content: data.message?.content ?? "",
+          toolCalls: data.message?.tool_calls?.length ? data.message.tool_calls : undefined,
           firstAt: now,
           summary: buildSummary(data, now - start),
         });
@@ -60,11 +69,11 @@ export function useOllamaRun() {
 
       let answer = "";
       let firstAt: number | null = null;
-      for await (const event of generate(request.model, request.prompt, request.isJson, signal)) {
+      for await (const event of generate(request.model, request.prompt, signal)) {
         if (event.type === "text") {
           firstAt ??= performance.now();
           answer += event.text;
-          update({ answer, firstAt, end: performance.now() });
+          update({ answer, content: answer, firstAt, end: performance.now() });
         } else if (event.type === "summary") {
           update({ summary: event });
         }

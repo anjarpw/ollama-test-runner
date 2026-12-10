@@ -1,9 +1,9 @@
 import { Fragment, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
-import { applyMessageJson, describeItem, toMessageJson, type Item } from "../lib/items";
+import { applyListJson, applyToolJson, describeItem, toListJson, viewMessage, type Item } from "../lib/items";
+import JsonDialog from "./JsonDialog";
+import MessageContent, { ToolReply } from "./MessageContent";
 import MessageDialog from "./MessageDialog";
-
-const ROLES = ["system", "user", "assistant", "tool"];
 
 interface Props {
   title: string;
@@ -12,14 +12,29 @@ interface Props {
   items: Item[];
   onChange: Dispatch<SetStateAction<Item[]>>;
   createItem: () => Item;
-  /** Gives each row a button that edits it as a message, in a popup. */
-  jsonPopup?: boolean;
+  /**
+   * Makes this a list of messages: each row expands to a read-only view, and is edited as text,
+   * tool calls or JSON. These are the tools its calls can name.
+   */
+  messageTools?: Item[];
 }
 
-/** An array shown like a to-do list: tick, expand, edit or remove each element. */
-export default function ItemList({ title, noun, items, onChange, createItem, jsonPopup }: Props) {
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const editing = items.findIndex((item) => item.id === editingId);
+/** An array shown like a to-do list: tick, edit in a popup, or remove each element. */
+export default function ItemList({ title, noun, items, onChange, createItem, messageTools }: Props) {
+  // the row in the popup; a new one isn't in the list until it is saved
+  const [editing, setEditing] = useState<{ item: Item; json: boolean } | null>(null);
+  const [editingAll, setEditingAll] = useState(false);
+  // messages start expanded, so they are read in full until a row is closed
+  const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
+
+  function toggle(id: number) {
+    setCollapsed((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+  const position = items.findIndex((item) => item.id === editing?.item.id);
 
   function update(id: number, changes: Partial<Item>) {
     onChange((list) => list.map((item) => (item.id === id ? { ...item, ...changes } : item)));
@@ -27,13 +42,15 @@ export default function ItemList({ title, noun, items, onChange, createItem, jso
 
   const listRef = useRef<HTMLOListElement>(null);
 
-  function add() {
+  function save(next: Item) {
+    if (position >= 0) return update(next.id, next);
     // render the new row first, so it can be scrolled into view
-    flushSync(() => onChange((list) => [...list, createItem()]));
+    flushSync(() => onChange((list) => [...list, next]));
     listRef.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
   }
 
   const ticked = items.filter((item) => item.on).length;
+  const popupTitle = position < 0 ? `Add ${noun}` : `Edit ${noun} ${position + 1}`;
 
   return (
     <section>
@@ -47,6 +64,10 @@ export default function ItemList({ title, noun, items, onChange, createItem, jso
         {items.map((item, index) => {
           const { title, preview, params } = describeItem(item);
           const name = `${noun} ${index + 1}`;
+          // a tool's reply is short enough to stay on its row
+          const view = messageTools ? viewMessage(item) : null;
+          const reply = view?.role === "tool" ? view : null;
+          const expanded = !!messageTools && !reply && !collapsed.has(item.id);
           return (
             <li key={item.id} className={item.on ? undefined : "off"}>
               <div className="item-row">
@@ -56,51 +77,74 @@ export default function ItemList({ title, noun, items, onChange, createItem, jso
                   checked={item.on}
                   onChange={(e) => update(item.id, { on: e.target.checked })}
                 />
-                <button
-                  type="button"
-                  className="item-toggle"
-                  aria-expanded={item.open}
-                  onClick={() => update(item.id, { open: !item.open })}
-                >
-                  <span>{item.open ? "▾" : "▸"}</span>
-                  <span>{index + 1}.</span>
-                  <strong>
-                    {params ? (
-                      <span className="param" title={preview || "No description."}>
-                        {title}
-                      </span>
-                    ) : (
-                      title
-                    )}
-                    {params && (
-                      <>
-                        (
-                        {params.map((param, i) => (
-                          <Fragment key={param.name}>
-                            {i > 0 && ", "}
-                            <span
-                              className="param"
-                              title={`${param.name} (${param.type}, ${param.required ? "required" : "optional"})\n${param.description}`}
-                            >
-                              {param.name}
-                            </span>
-                          </Fragment>
-                        ))}
-                        )
-                      </>
-                    )}
-                  </strong>
-                  <span className="item-preview">{preview}</span>
-                </button>
-                {jsonPopup && (
+                {reply ? (
+                  <div className="item-toggle">
+                    <span className="fold" />
+                    <span>{index + 1}.</span>
+                    <strong>{reply.role}</strong>
+                    <ToolReply view={reply} />
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    aria-label={`Edit JSON of ${name}`}
-                    title="Edit as JSON"
-                    onClick={() => setEditingId(item.id)}
+                    className={messageTools ? "item-toggle" : "item-toggle tool"}
+                    aria-haspopup={messageTools ? undefined : "dialog"}
+                    aria-expanded={messageTools ? expanded : undefined}
+                    onClick={() => (messageTools ? toggle(item.id) : setEditing({ item, json: false }))}
                   >
-                    {"{ }"}
+                    {messageTools && (
+                      <span className="fold" aria-hidden="true">
+                        {expanded ? "▾" : "▸"}
+                      </span>
+                    )}
+                    <span>{index + 1}.</span>
+                    <strong>
+                      {params ? (
+                        <span className="param" title={preview || "No description."}>
+                          {title}
+                        </span>
+                      ) : (
+                        title
+                      )}
+                      {params && (
+                        <>
+                          (
+                          {params.map((param, i) => (
+                            <Fragment key={param.name}>
+                              {i > 0 && ", "}
+                              <span
+                                className="param"
+                                title={`${param.name} (${param.type}, ${param.required ? "required" : "optional"})\n${param.description}`}
+                              >
+                                {param.name}
+                              </span>
+                            </Fragment>
+                          ))}
+                          )
+                        </>
+                      )}
+                    </strong>
+                    {!messageTools && <span className="item-preview">{preview}</span>}
                   </button>
+                )}
+                {messageTools && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label={`Edit ${name}`}
+                      onClick={() => setEditing({ item, json: false })}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Edit JSON of ${name}`}
+                      title="Edit as JSON"
+                      onClick={() => setEditing({ item, json: true })}
+                    >
+                      {"{ }"}
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
@@ -112,46 +156,57 @@ export default function ItemList({ title, noun, items, onChange, createItem, jso
                   ×
                 </button>
               </div>
-              {item.open && (
-                <div className="item-editor">
-                  {item.role !== undefined && (
-                    <select
-                      aria-label={`Role of ${name}`}
-                      value={item.role}
-                      onChange={(e) => update(item.id, { role: e.target.value })}
-                    >
-                      {(ROLES.includes(item.role) ? ROLES : [...ROLES, item.role]).map((role) => (
-                        <option key={role}>{role}</option>
-                      ))}
-                    </select>
-                  )}
-                  <textarea
-                    aria-label={item.role === undefined ? `JSON of ${name}` : `Content of ${name}`}
-                    className={item.role === undefined ? "json" : undefined}
-                    rows={Math.min(Math.max(item.text.split("\n").length, 3), 20)}
-                    value={item.text}
-                    onChange={(e) => update(item.id, { text: e.target.value })}
-                  />
+              {expanded && (
+                <div className="message-view">
+                  <MessageContent item={item} />
                 </div>
               )}
             </li>
           );
         })}
       </ol>
-      <button type="button" onClick={add}>
+      <button type="button" onClick={() => setEditing({ item: createItem(), json: false })}>
         Add {noun}
       </button>
-      {editing >= 0 && (
-        <MessageDialog
-          title={`Edit ${noun} ${editing + 1}`}
-          initial={toMessageJson(items[editing])}
+      {messageTools && (
+        <>
+          {" "}
+          <button type="button" onClick={() => setEditingAll(true)}>
+            Edit all as JSON
+          </button>
+        </>
+      )}
+      {editingAll && (
+        <JsonDialog
+          title={`Edit all ${noun}s`}
+          label={`${title} JSON`}
+          initial={toListJson(items)}
           onSave={(text) => {
-            const next = applyMessageJson(items[editing], text);
-            update(next.id, next);
+            const next = applyListJson(items, text);
+            onChange(next);
           }}
-          onClose={() => setEditingId(null)}
+          onClose={() => setEditingAll(false)}
         />
       )}
+      {editing &&
+        (messageTools ? (
+          <MessageDialog
+            title={popupTitle}
+            item={editing.item}
+            tools={messageTools}
+            startAsJson={editing.json}
+            onSave={save}
+            onClose={() => setEditing(null)}
+          />
+        ) : (
+          <JsonDialog
+            title={popupTitle}
+            label={`${noun[0].toUpperCase()}${noun.slice(1)} JSON`}
+            initial={editing.item.text}
+            onSave={(text) => save(applyToolJson(editing.item, text))}
+            onClose={() => setEditing(null)}
+          />
+        ))}
     </section>
   );
 }
