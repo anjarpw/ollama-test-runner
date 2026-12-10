@@ -48,7 +48,7 @@ export function useOllamaRun() {
 
     try {
       if (request.mode === "chat") {
-        const data = await chat(request.model, request.messages, request.tools, signal);
+        const data = await chat(request.model, request.messages, request.tools, signal, request.extras);
         const now = performance.now();
         update({
           answer: formatChatReply(data),

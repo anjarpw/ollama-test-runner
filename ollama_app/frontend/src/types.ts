@@ -33,6 +33,14 @@ export interface Summary {
   tokens_per_s: number | null;
 }
 
+/** Optional /chat settings besides messages and tools. */
+export interface ChatExtras {
+  options?: Record<string, unknown>;
+  format?: string | object;
+  think?: boolean | string;
+  keep_alive?: string | number;
+}
+
 export type ChatRequest =
   | { mode: "generate"; model: string; prompt: string; isJson: boolean }
-  | { mode: "chat"; model: string; messages: object[]; tools: object[] | null };
+  | { mode: "chat"; model: string; messages: object[]; tools: object[] | null; extras?: ChatExtras };

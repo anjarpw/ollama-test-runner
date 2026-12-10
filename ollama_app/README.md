@@ -105,7 +105,7 @@ When changing the app:
 |--------|---------|-----------------------------------------------|
 | GET    | `/models` | Installed models and the default one        |
 | POST   | `/generate` | Takes JSON `prompt` and `model`, streams events |
-| POST   | `/chat` | Takes JSON `messages`, optional `tools` and optional `model`, forwards them to Ollama `/api/chat`, returns its reply |
+| POST   | `/chat` | Takes JSON `messages`, optional `tools`, `model`, `options`, `format`, `think` and `keep_alive`, forwards them to Ollama `/api/chat`, returns its reply |
 | GET    | `/docs` | Interactive API documentation (from FastAPI)  |
 
 Example:
@@ -127,6 +127,18 @@ The response is NDJSON (one JSON object per line), sent as the model generates i
 If Ollama fails partway, the last line is `{"type": "error", "message": "..."}` instead of the summary. The server terminal also prints the summary.
 
 The web page shows a live word count, timer and words per second (measured from the first piece of text), then the server summary. While an answer is streaming, the **Stop** button cancels it and keeps the partial text.
+
+## Editing messages and tools
+
+Chat mode lists each message and tool as its own row. Click a row to edit it, untick it to leave it out of the request, or press **×** to remove it. The two columns scroll separately. A message with only a role and text is edited as plain text; tools and other messages are edited as JSON. The **{ }** button on a message edits the whole message as JSON in a popup.
+
+A tool's row shows its signature, such as `scanItem(sku, quantity)`. Hover over the function name or a parameter to see its description.
+
+Below the lists, **Options** has a field for each of the common model options, such as `temperature` and `num_ctx`. Empty fields are not sent.
+
+## Pasting a request body
+
+In Chat mode, **Paste payload** takes a whole `/chat` body. It may be stringified or over-escaped, as often happens when copied from a log. After cleanup and checks, each element of `messages` and `tools` becomes a row in its list, and `model` is selected if it is installed. `options` fill the option fields; an option without a field gets one. `format`, `think` and `keep_alive` are kept and sent with the next requests until you press **Remove**. Other fields, including `stream`, are ignored.
 
 ## Troubleshooting
 

@@ -50,6 +50,10 @@ class ToolChatRequest(BaseModel):
     messages: list[dict] = Field(..., min_length=1, description="Ollama chat messages (role, content, ...)")
     tools: list[dict] | None = Field(None, description="Ollama tool definitions (optional)")
     model: str = Field(OLLAMA_MODEL, min_length=1, description="Installed Ollama model")
+    options: dict | None = Field(None, description="Model options such as temperature")
+    format: str | dict | None = Field(None, description='"json" or a JSON schema for the reply')
+    think: bool | str | None = Field(None, description="Whether, or how hard, the model thinks")
+    keep_alive: str | int | float | None = Field(None, description="How long the model stays loaded")
 
 
 @app.post("/chat")
@@ -58,6 +62,7 @@ def chat(request: ToolChatRequest):
     payload = {"model": request.model, "messages": request.messages, "stream": False}
     if request.tools:
         payload["tools"] = request.tools
+    payload.update(request.model_dump(include={"options", "format", "think", "keep_alive"}, exclude_none=True))
     try:
         response = requests.post(OLLAMA_CHAT_URL, json=payload, timeout=(5, 120))
         response.raise_for_status()

@@ -1,6 +1,6 @@
 // Calls to the FastAPI server in ../intro.py. The paths are relative:
 // the Vite dev server proxies them to it (see vite.config.ts).
-import type { ChatResponse, GenerateEvent } from "../types";
+import type { ChatExtras, ChatResponse, GenerateEvent } from "../types";
 
 const UNREACHABLE = "Can't reach the server. Is the Python backend running?";
 
@@ -38,8 +38,9 @@ export async function chat(
   messages: object[],
   tools: object[] | null,
   signal: AbortSignal,
+  extras?: ChatExtras,
 ): Promise<ChatResponse> {
-  const res = await request("/chat", signal, { model, messages, tools });
+  const res = await request("/chat", signal, { ...extras, model, messages, tools });
   return res.json();
 }
 
