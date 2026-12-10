@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useSaved } from "../lib/storage";
 import type { ChatRequest } from "../types";
 import ModeForm, { type ModeProps } from "./ModeForm";
 
 /** One prompt, sent to /generate. */
 export default function GenerateMode(props: ModeProps) {
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useSaved("prompt", "");
 
   function buildRequest(): ChatRequest | null {
     const text = prompt.trim();

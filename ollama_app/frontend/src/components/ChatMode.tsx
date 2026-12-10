@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { fromItems, newMessage, newTool, toMessageItem, toToolItem, type Item } from "../lib/items";
 import { fromOptionFields, parsePayload, toOptionFields } from "../lib/payload";
+import { useSaved } from "../lib/storage";
 import type { ChatExtras, ChatRequest } from "../types";
 import ItemList from "./ItemList";
 import ModeForm, { type ModeProps } from "./ModeForm";
@@ -14,15 +14,15 @@ interface Props extends ModeProps {
 
 /** Lists of messages and optional tools, sent to /chat. */
 export default function ChatMode(props: Props) {
-  const [messages, setMessages] = useState<Item[]>(() => [newMessage()]);
-  const [tools, setTools] = useState<Item[]>([]);
+  const [messages, setMessages] = useSaved<Item[]>("chat.messages", () => [newMessage()]);
+  const [tools, setTools] = useSaved<Item[]>("chat.tools", []);
   // the text in each of Ollama's model option fields
-  const [optionFields, setOptionFields] = useState<Record<string, string>>({});
+  const [optionFields, setOptionFields] = useSaved<Record<string, string>>("chat.options", {});
   // false or true from the checkbox; a pasted payload can give a level such as "low"
-  const [think, setThink] = useState<boolean | string>(false);
+  const [think, setThink] = useSaved<boolean | string>("chat.think", false);
   // other settings from a pasted payload, sent along with the messages
-  const [extras, setExtras] = useState<ChatExtras>({});
-  const [loadNote, setLoadNote] = useState("");
+  const [extras, setExtras] = useSaved<ChatExtras>("chat.extras", {});
+  const [loadNote, setLoadNote] = useSaved("chat.loadNote", "");
 
   function loadPayload(text: string) {
     const payload = parsePayload(text);

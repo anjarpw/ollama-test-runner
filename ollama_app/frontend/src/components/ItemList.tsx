@@ -1,6 +1,7 @@
-import { Fragment, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Fragment, useRef, type Dispatch, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { applyListJson, applyToolJson, describeItem, toListJson, viewMessage, type Item } from "../lib/items";
+import { forget, useSaved } from "../lib/storage";
 import JsonDialog from "./JsonDialog";
 import MessageContent, { ToolReply } from "./MessageContent";
 import MessageDialog from "./MessageDialog";
@@ -22,17 +23,15 @@ interface Props {
 /** An array shown like a to-do list: tick, edit in a popup, or remove each element. */
 export default function ItemList({ title, noun, items, onChange, createItem, messageTools }: Props) {
   // the row in the popup; a new one isn't in the list until it is saved
-  const [editing, setEditing] = useState<{ item: Item; json: boolean } | null>(null);
-  const [editingAll, setEditingAll] = useState(false);
+  const [editing, setEditing] = useSaved<{ item: Item; json: boolean } | null>(`${noun}.editing`, null);
+  const [editingAll, setEditingAll] = useSaved(`${noun}.editingAll`, false);
+  // what is typed in a popup is saved too, until the popup is closed
+  const draft = `draft.${noun}.`;
   // messages start expanded, so they are read in full until a row is closed
-  const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
+  const [collapsed, setCollapsed] = useSaved<number[]>(`${noun}.collapsed`, []);
 
   function toggle(id: number) {
-    setCollapsed((ids) => {
-      const next = new Set(ids);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+    setCollapsed((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
   }
   const position = items.findIndex((item) => item.id === editing?.item.id);
 
@@ -67,7 +66,7 @@ export default function ItemList({ title, noun, items, onChange, createItem, mes
           // a tool's reply is short enough to stay on its row
           const view = messageTools ? viewMessage(item) : null;
           const reply = view?.role === "tool" ? view : null;
-          const expanded = !!messageTools && !reply && !collapsed.has(item.id);
+          const expanded = !!messageTools && !reply && !collapsed.includes(item.id);
           return (
             <li key={item.id} className={item.on ? undefined : "off"}>
               <div className="item-row">
@@ -185,7 +184,11 @@ export default function ItemList({ title, noun, items, onChange, createItem, mes
             const next = applyListJson(items, text);
             onChange(next);
           }}
-          onClose={() => setEditingAll(false)}
+          draft={`${draft}all`}
+          onClose={() => {
+            forget(draft);
+            setEditingAll(false);
+          }}
         />
       )}
       {editing &&
@@ -196,7 +199,11 @@ export default function ItemList({ title, noun, items, onChange, createItem, mes
             tools={messageTools}
             startAsJson={editing.json}
             onSave={save}
-            onClose={() => setEditing(null)}
+            draft={draft}
+            onClose={() => {
+              forget(draft);
+              setEditing(null);
+            }}
           />
         ) : (
           <JsonDialog
@@ -204,7 +211,11 @@ export default function ItemList({ title, noun, items, onChange, createItem, mes
             label={`${noun[0].toUpperCase()}${noun.slice(1)} JSON`}
             initial={editing.item.text}
             onSave={(text) => save(applyToolJson(editing.item, text))}
-            onClose={() => setEditing(null)}
+            draft={`${draft}text`}
+            onClose={() => {
+              forget(draft);
+              setEditing(null);
+            }}
           />
         ))}
     </section>

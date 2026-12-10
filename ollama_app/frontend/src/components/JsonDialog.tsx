@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { parseJson } from "../lib/json";
+import { useSaved } from "../lib/storage";
 import JsonCheck from "./JsonCheck";
 import Popup from "./Popup";
 
@@ -8,14 +9,16 @@ interface Props {
   /** What the text box holds, e.g. "Tool JSON". */
   label: string;
   initial: string;
+  /** The name the unsaved text is kept under. */
+  draft: string;
   /** Throws if the text can't be used; the message is shown in the dialog. */
   onSave: (text: string) => void;
   onClose: () => void;
 }
 
 /** A popup for editing a tool, or a whole list, as JSON. */
-export default function JsonDialog({ title, label, initial, onSave, onClose }: Props) {
-  const [text, setText] = useState(initial);
+export default function JsonDialog({ title, label, initial, draft, onSave, onClose }: Props) {
+  const [text, setText] = useSaved(draft, initial);
   const [error, setError] = useState("");
 
   return (

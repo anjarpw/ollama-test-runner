@@ -4,12 +4,13 @@ import GenerateMode from "./components/GenerateMode";
 import ResponseView from "./components/ResponseView";
 import { useModels } from "./hooks/useModels";
 import { useOllamaRun } from "./hooks/useOllamaRun";
+import { useSaved } from "./lib/storage";
 import type { Mode } from "./types";
 
 export default function App() {
   const { models, model, setModel, error: modelsError } = useModels();
   const { run, send, stop } = useOllamaRun();
-  const [mode, setMode] = useState<Mode>("generate");
+  const [mode, setMode] = useSaved<Mode>("mode", "generate");
   const [formError, setFormError] = useState("");
 
   const modeProps = {

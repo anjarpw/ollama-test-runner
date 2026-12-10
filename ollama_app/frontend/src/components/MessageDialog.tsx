@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { applyMessage, applyMessageJson, listTools, toMessageJson, type Item } from "../lib/items";
 import { parseJson } from "../lib/json";
+import { useSaved } from "../lib/storage";
 import { fromFields, toFields, type MessageFields } from "../lib/toolCalls";
 import JsonCheck from "./JsonCheck";
 import Popup from "./Popup";
@@ -14,21 +15,23 @@ interface Props {
   /** The tool rows, for the methods and arguments of tool calls. */
   tools: Item[];
   startAsJson: boolean;
+  /** Prefix of the names the unsaved edit is kept under. */
+  draft: string;
   onSave: (item: Item) => void;
   onClose: () => void;
 }
 
 /** A popup for editing one message, as fields (text, tool calls) or as JSON. */
-export default function MessageDialog({ title, item, tools, startAsJson, onSave, onClose }: Props) {
+export default function MessageDialog({ title, item, tools, startAsJson, draft, onSave, onClose }: Props) {
   const toolDefs = useMemo(() => listTools(tools), [tools]);
   const read = (json: string): MessageFields | null => {
     const result = parseJson(json);
     return result.ok ? toFields(result.value, toolDefs) : null;
   };
 
-  const [json, setJson] = useState(() => toMessageJson(item));
+  const [json, setJson] = useSaved(`${draft}json`, () => toMessageJson(item));
   // null while the JSON is being edited
-  const [fields, setFields] = useState(() => (startAsJson ? null : read(json)));
+  const [fields, setFields] = useSaved(`${draft}fields`, () => (startAsJson ? null : read(json)));
   const [error, setError] = useState("");
 
   const readable = fields ?? read(json);

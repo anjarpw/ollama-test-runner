@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { parseJson } from "../lib/json";
 import { cleanupJson } from "../lib/payload";
+import { useSaved } from "../lib/storage";
 
 interface Props {
   /** Throws if the text can't be used; the message is shown in the dialog. */
@@ -25,9 +26,15 @@ function checkPayload(text: string) {
 /** A button that opens a box for pasting a whole request body. */
 export default function PayloadDialog({ onLoad }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useSaved("paste.text", "");
+  const [open, setOpen] = useSaved("paste.open", false);
   const [error, setError] = useState("");
   const check = useMemo(() => checkPayload(text), [text]);
+
+  // also reopens the box after a reload
+  useEffect(() => {
+    if (open && !dialog.current!.open) dialog.current!.showModal();
+  }, [open]);
 
   function load() {
     try {
@@ -43,10 +50,10 @@ export default function PayloadDialog({ onLoad }: Props) {
   // this sits inside the chat form, so every button needs type="button"
   return (
     <>
-      <button type="button" onClick={() => dialog.current!.showModal()}>
+      <button type="button" onClick={() => setOpen(true)}>
         Paste payload
       </button>
-      <dialog ref={dialog} className="popup wide" aria-labelledby="payload-title">
+      <dialog ref={dialog} className="popup wide" aria-labelledby="payload-title" onClose={() => setOpen(false)}>
         <h2 id="payload-title">Paste payload</h2>
         <textarea
           className="json"
