@@ -35,6 +35,6 @@ The default model is `OLLAMA_MODEL` in `intro.py`.
 |------|---------------|
 | `src/api/backend.ts` | Calls to `/models`, `/generate` and `/chat` |
 | `src/hooks/` | Model list, and the state of the request being run |
-| `src/components/` | One component per mode (`GenerateMode`, `ChatMode`), response area |
-| `src/lib/` | JSON checks and text formatting |
+| `src/components/` | One component per mode (`GenerateMode`, `ChatMode`), message and tool lists, popups, Markdown view, response area |
+| `src/lib/` | Payload cleanup, JSON checks, tool calls, saving to `localStorage`, text formatting |
 | `vite.config.ts` | Forwards API calls to the Python server |

@@ -2,6 +2,8 @@
 
 A web interface for sending prompts to models running locally in [Ollama](https://ollama.com).
 
+![Chat mode with a pasted request loaded: messages in the left column, tools in the right column, and option fields below](images/image.png)
+
 ## Folders
 
 | Folder | What it is |

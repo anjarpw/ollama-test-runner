@@ -104,7 +104,7 @@ When changing the app:
 | Method | Path    | Description                                   |
 |--------|---------|-----------------------------------------------|
 | GET    | `/models` | Installed models and the default one        |
-| POST   | `/generate` | Takes JSON `prompt` and `model`, streams events |
+| POST   | `/generate` | Takes JSON `prompt`, optional `model`, `think`, `options` and `content_type` (`text` or `json`), streams events |
 | POST   | `/chat` | Takes JSON `messages`, optional `tools`, `model`, `options`, `format`, `think` and `keep_alive`, forwards them to Ollama `/api/chat`, returns its reply |
 | GET    | `/docs` | Interactive API documentation (from FastAPI)  |
 
@@ -116,6 +116,8 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/generate" -ContentTyp
 ```
 
 `model` is optional and defaults to `OLLAMA_MODEL` in `intro.py`. This example prints the events once the answer is complete.
+
+`/generate` turns thinking off and uses temperature 0 unless the request sets `think` or `options`. The web page's Generate mode sends neither.
 
 The response is NDJSON (one JSON object per line), sent as the model generates it:
 
@@ -130,15 +132,26 @@ The web page shows a live word count, timer and words per second (measured from 
 
 ## Editing messages and tools
 
-Chat mode lists each message and tool as its own row. Click a row to edit it, untick it to leave it out of the request, or press **×** to remove it. The two columns scroll separately. A message with only a role and text is edited as plain text; tools and other messages are edited as JSON. The **{ }** button on a message edits the whole message as JSON in a popup.
+Chat mode lists messages in the left column and tools in the right, one row each. The columns scroll separately. Untick a row to leave it out of the request, or press **×** to remove it.
 
-A tool's row shows its signature, such as `scanItem(sku, quantity)`. Hover over the function name or a parameter to see its description.
+- **Messages:** click a row to fold or unfold it. System and user messages are shown as Markdown, assistant tool calls as `name(arguments)`, and a tool reply as one line with the tool name and status. **Edit** opens a popup that edits the text, or an assistant's list of tool calls, with a second view for the JSON. **{ }** opens the JSON view directly, and **Edit all as JSON** edits the whole list.
+- **Tools:** each row shows the signature, such as `scanItem(sku, quantity)`, and the description. Hover over the function name or a parameter to see its description. Click the row to edit its JSON.
 
-Below the lists, **Options** has a field for each of the common model options, such as `temperature` and `num_ctx`. Empty fields are not sent.
+**Save** stays disabled while the content is invalid.
+
+Below the lists, **Think** turns thinking on or off, and **Options** has a field for each of the common model options, such as `temperature` and `num_ctx`. Empty fields are not sent.
+
+Each reply is checked for valid JSON when `format` is set, or when it holds a JSON block or starts with `{` or `[`.
 
 ## Pasting a request body
 
-In Chat mode, **Paste payload** takes a whole `/chat` body. It may be stringified or over-escaped, as often happens when copied from a log. After cleanup and checks, each element of `messages` and `tools` becomes a row in its list, and `model` is selected if it is installed. `options` fill the option fields; an option without a field gets one. `format`, `think` and `keep_alive` are kept and sent with the next requests until you press **Remove**. Other fields, including `stream`, are ignored.
+In Chat mode, **Paste payload** takes a whole `/chat` body. It may be stringified or over-escaped, as often happens when copied from a log. The dialog says whether the text is valid JSON. If it isn't but can be converted, press **Convert**, then **Load**.
+
+Each element of `messages` and `tools` becomes a row in its list, and `model` is selected if it is installed. `think` sets the checkbox, and `options` fill the option fields; an option without a field gets one. `format` and `keep_alive` are kept and sent with the next requests until you press **Remove**. Other fields, including `stream`, are ignored.
+
+## What is saved
+
+The page saves what you enter in the browser's `localStorage`: when you leave a field, every 5 seconds, and when you close or reload the page. This includes the mode, model, prompt, messages, tools, options and unsaved edits in an open popup. Replies are not saved. With two tabs open, the last save wins.
 
 ## Troubleshooting
 
