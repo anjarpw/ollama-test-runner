@@ -149,6 +149,12 @@ In Chat mode, **Paste payload** takes a whole `/chat` body. It may be stringifie
 
 Each element of `messages` and `tools` becomes a row in its list, and `model` is selected if it is installed. `think` sets the checkbox, and `options` fill the option fields; an option without a field gets one. `format` and `keep_alive` are kept and sent with the next requests until you press **Remove**. Other fields, including `stream`, are ignored.
 
+### Templates
+
+**Payload templates**, below the **Paste payload** button, holds example bodies: a basic chat, a conversation, a tool call, a tool reply, a JSON reply and model settings. Press **Copy** next to one, then paste it into the **Paste payload** box and edit it there. Click a name to see its JSON first. Each one carries the model that is selected on the page.
+
+To add or change a template, edit `frontend/src/lib/templates.ts`.
+
 ## What is saved
 
 The page saves what you enter in the browser's `localStorage`: when you leave a field, every 5 seconds, and when you close or reload the page. This includes the mode, model, prompt, messages, tools, options and unsaved edits in an open popup. Replies are not saved. With two tabs open, the last save wins.

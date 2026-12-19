@@ -6,6 +6,7 @@ import ItemList from "./ItemList";
 import ModeForm, { type ModeProps } from "./ModeForm";
 import OptionFields from "./OptionFields";
 import PayloadDialog from "./PayloadDialog";
+import PayloadTemplates from "./PayloadTemplates";
 
 interface Props extends ModeProps {
   models: string[];
@@ -65,6 +66,7 @@ export default function ChatMode(props: Props) {
       <div className="hint" aria-live="polite">
         {loadNote}
       </div>
+      <PayloadTemplates model={props.model} />
       <div id="chat-inputs">
         <ItemList
           title="Messages"
